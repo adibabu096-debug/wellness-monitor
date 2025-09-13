@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Student Wellness Monitor</title>
+<style>
+  body {
+    font-family: Arial, sans-serif;
+    max-width: 600px;
+    margin: 1rem auto;
+    padding: 1rem;
+  }
+  h1 {
+    text-align: center;
+  }
+  .mood-buttons button {
+    font-size: 2rem;
+    margin: 0.2rem;
+    cursor: pointer;
+    background: none;
+    border: none;
+  }
+  textarea {
+    width: 100%;
+    margin-top: 0.5rem;
+    height: 80px;
+  }
+  .recommendation {
+    margin-top: 1rem;
+    background: #e0ffe0;
+    padding: 1rem;
+    border-radius: 5px;
+  }
+  #chartContainer {
+    margin-top: 2rem;
+  }
+</style>
+</head>
+<body>
+
+<h1>Student Wellness Monitor</h1>
+
+<form id="moodForm">
+  <label for="mood">How are you feeling today?</label>
+  <div class="mood-buttons" id="moodButtons">
+    <button type="button" data-score="5" aria-label="Very Happy">😄</button>
+    <button type="button" data-score="4" aria-label="Happy">🙂</button>
+    <button type="button" data-score="3" aria-label="Neutral">😐</button>
+    <button type="button" data-score="2" aria-label="Sad">😞</button>
+    <button type="button" data-score="1" aria-label="Very Sad">😢</button>
+  </div>
+
+  <textarea id="moodText" placeholder="Tell us more about how you feel... (optional)"></textarea>
+
+  <button type="submit" style="margin-top: 1rem;">Submit</button>
+</form>
+
+<div class="recommendation" id="recommendation" style="display:none;"></div>
+
+<div id="chartContainer">
+  <canvas id="moodChart"></canvas>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+  const moodButtons = document.querySelectorAll('#moodButtons button');
+  let selectedMoodScore = null;
+
+  moodButtons.forEach(btn => {
+    btn.addEventListener('click', () => {
+      selectedMoodScore = parseInt(btn.getAttribute('data-score'));
+      // Highlight selected
+      moodButtons.forEach(b => b.style.opacity = '0.4');
+      btn.style.opacity = '1';
+    });
+  });
+
+  // Simple keyword sentiment analysis for demo (positive, neutral, negative words)
+  const positiveWords = ['good', 'happy', 'great', 'awesome', 'love', 'excited', 'fantastic', 'well'];
+  const negativeWords = ['sad', 'bad', 'tired', 'stress', 'angry', 'worried', 'anxious', 'depressed'];
+
+  function analyzeSentiment(text) {
+    text = text.toLowerCase();
+    let score = 0;
+    positiveWords.forEach(word => {
+      if (text.includes(word)) score += 1;
+    });
+    negativeWords.forEach(word => {
+      if (text.includes(word)) score -= 1;
+    });
+    return score;
+  }
+
+  // Store moods in localStorage for demo persistence
+  function saveMoodEntry(entry) {
+    let entries = JSON.parse(localStorage.getItem('moodEntries')) || [];
+    entries.push(entry);
+    localStorage.setItem('moodEntries', JSON.stringify(entries));
+  }
+
+  function loadMoodEntries() {
+    return JSON.parse(localStorage.getItem('moodEntries')) || [];
+  }
+
+  function getRecommendation(score) {
+    if (score >= 2) {
+      return "You're doing great! Keep up your positive habits.";
+    } else if (score >= 0) {
+      return "Try to focus on self-care activities like walking or meditation.";
+    } else {
+      return "Consider talking to a counselor or practicing mindfulness exercises.";
+    }
+  }
+
+  const recommendationDiv = document.getElementById('recommendation');
+  const moodForm = document.getElementById('moodForm');
+
+  moodForm.addEventListener('submit', (e) => {
+    e.preventDefault();
+    if (selectedMoodScore === null) {
+      alert('Please select your mood!');
+      return;
+    }
+
+    const text = document.getElementById('moodText').value.trim();
+    const sentimentScore = analyzeSentiment(text);
+
+    const today = new Date().toISOString().split('T')[0];
+
+    const entry = {
+      date: today,
+      moodScore: selectedMoodScore,
+      sentimentScore,
+      text
+    };
+
+    saveMoodEntry(entry);
+
+    const totalScore = selectedMoodScore + sentimentScore;
+
+    recommendationDiv.innerText = getRecommendation(totalScore);
+    recommendationDiv.style.display = 'block';
+
+    renderChart();
+
+    // Reset form
+    moodForm.reset();
+    selectedMoodScore = null;
+    moodButtons.forEach(b => b.style.opacity = '1');
+  });
+
+  // Chart.js to visualize mood trends
+  let moodChart = null;
+  function renderChart() {
+    const entries = loadMoodEntries();
+    if (entries.length === 0) return;
+
+    const labels = entries.map(e => e.date);
+    const moodScores = entries.map(e => e.moodScore);
+
+    const ctx = document.getElementById('moodChart').getContext('2d');
+    if (moodChart) moodChart.destroy();
+
+    moodChart = new Chart(ctx, {
+      type: 'line',
+      data: {
+        labels,
+        datasets: [{
+          label: 'Mood Score (1-5)',
+          data: moodScores,
+          borderColor: 'blue',
+          backgroundColor: 'rgba(0,0,255,0.1)',
+          fill: true,
+          tension: 0.3,
+          pointRadius: 5
+        }]
+      },
+      options: {
+        scales: {
+          y: {
+            min: 1,
+            max: 5,
+            ticks: {
+              stepSize: 1
+            },
+            title: {
+              display: true,
+              text: 'Mood Level'
+            }
+          },
+          x: {
+            title: {
+              display: true,
+              text: 'Date'
+            }
+          }
+        }
+      }
+    });
+  }
+
+  // Render chart on page load with existing data
+  renderChart();
+</script>
+
+</body>
+</html>
